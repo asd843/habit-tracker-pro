@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Historial — Habit Tracker PRO</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">Habit<span>PRO</span></div>
+    <nav>
+      <a href="/index.html"         class="nav-item">📊 Dashboard</a>
+      <a href="/pages/habits.html"  class="nav-item">📋 Mis Hábitos</a>
+      <a href="/pages/history.html" class="nav-item active">🕓 Historial</a>
+      <div class="nav-section">Gamificación</div>
+      <a href="/pages/logros.html"  class="nav-item">🏆 Logros</a>
+      <div class="nav-section">Cuenta</div>
+      <a href="/pages/perfil.html"  class="nav-item">👤 Mi Perfil</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="avatar-sm" id="sb-avatar">?</div>
+      <div>
+        <div class="sidebar-user" id="sb-name">...</div>
+        <div class="sidebar-role">USC · 2026</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 class="topbar-title">Historial</h1>
+        <p class="topbar-date">Consulta tu progreso por fecha</p>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- Selectores -->
+      <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Hábito</label>
+          <select class="form-input" id="sel-habit" onchange="cargarHistorial()" style="min-width:200px">
+            <option value="">Cargando...</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Desde</label>
+          <input class="form-input" type="date" id="sel-from" onchange="cargarHistorial()">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Hasta</label>
+          <input class="form-input" type="date" id="sel-to" onchange="cargarHistorial()">
+        </div>
+      </div>
+
+      <!-- Resumen rápido -->
+      <div class="stats-grid" id="hist-stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+        <div class="stat-card"><div class="stat-label">Completados</div><div class="stat-val" id="h-comp" style="color:var(--green)">—</div></div>
+        <div class="stat-card"><div class="stat-label">Fallados</div><div class="stat-val" id="h-fail" style="color:var(--red)">—</div></div>
+        <div class="stat-card"><div class="stat-label">Racha en período</div><div class="stat-val" id="h-racha" style="color:var(--amber)">—</div></div>
+      </div>
+
+      <!-- Calendario -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Calendario de cumplimiento</span>
+          <div style="display:flex;gap:16px;font-size:12px;color:var(--muted)">
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--green);margin-right:4px"></span>Completado</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--red-bg);margin-right:4px"></span>Fallado</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="calendar-container">
+            <p class="muted center">Selecciona un hábito para ver su historial</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista detallada -->
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Registros detallados</span></div>
+        <div class="panel-body slim" id="hist-list">
+          <p class="muted center" style="padding:16px 0">Selecciona un hábito</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+requireAuth();
+const u = Auth.getUser();
+if (u) {
+  document.getElementById('sb-name').textContent   = u.nombre.split(' ')[0];
+  document.getElementById('sb-avatar').textContent = u.nombre.charAt(0).toUpperCase();
+}
+
+// Defaults: último mes
+const hoy  = new Date();
+const hace30 = new Date(hoy); hace30.setDate(hoy.getDate() - 29);
+document.getElementById('sel-to').value   = hoy.toISOString().split('T')[0];
+document.getElementById('sel-from').value = hace30.toISOString().split('T')[0];
+
+async function iniciar() {
+  const habits = await Habits.getAll();
+  const sel = document.getElementById('sel-habit');
+  sel.innerHTML = habits.length
+    ? habits.map(h => `<option value="${h.id}">${h.nombre}</option>`).join('')
+    : '<option value="">Sin hábitos</option>';
+  if (habits.length) cargarHistorial();
+}
+
+async function cargarHistorial() {
+  const id   = document.getElementById('sel-habit').value;
+  const from = document.getElementById('sel-from').value;
+  const to   = document.getElementById('sel-to').value;
+  if (!id) return;
+
+  try {
+    const data = await Records.historial(id, from, to);
+    renderStats(data);
+    renderCalendario(data, from, to);
+    renderLista(data);
+  } catch(e) {
+    document.getElementById('calendar-container').innerHTML = '<p class="muted center">Error al cargar historial.</p>';
+  }
+}
+
+function renderStats(data) {
+  const comp = data.filter(r => r.completado).length;
+  const fail = data.filter(r => !r.completado).length;
+  // racha: días consecutivos completados
+  const sorted = data.filter(r=>r.completado).map(r=>r.fecha).sort();
+  let racha = 0, maxR = 0, cur = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    if (i === 0) { cur = 1; }
+    else {
+      const d1 = new Date(sorted[i-1]), d2 = new Date(sorted[i]);
+      cur = ((d2 - d1) / 86400000) === 1 ? cur + 1 : 1;
+    }
+    maxR = Math.max(maxR, cur);
+  }
+  document.getElementById('h-comp').textContent  = comp;
+  document.getElementById('h-fail').textContent  = fail;
+  document.getElementById('h-racha').textContent = maxR + ' días';
+}
+
+function renderCalendario(data, from, to) {
+  const mapa = {};
+  data.forEach(r => { mapa[r.fecha.split('T')[0]] = r.completado; });
+
+  const inicio = new Date(from + 'T00:00:00');
+  const fin    = new Date(to   + 'T00:00:00');
+  const dias   = ['D','L','M','M','J','V','S'];
+  let html = `<div class="calendar-grid">
+    ${dias.map(d=>`<div class="cal-header">${d}</div>`).join('')}`;
+
+  // offset del primer día
+  let off = inicio.getDay();
+  for (let i=0;i<off;i++) html += '<div class="cal-day empty"></div>';
+
+  for (let d = new Date(inicio); d <= fin; d.setDate(d.getDate()+1)) {
+    const key = d.toISOString().split('T')[0];
+    const isHoy = key === new Date().toISOString().split('T')[0];
+    let cls = 'cal-day';
+    if (isHoy) cls += ' today';
+    else if (mapa[key] === true)  cls += ' done';
+    else if (mapa[key] === false) cls += ' fail';
+    html += `<div class="${cls}" title="${key}">${d.getDate()}</div>`;
+  }
+  html += '</div>';
+  document.getElementById('calendar-container').innerHTML = html;
+}
+
+function renderLista(data) {
+  if (!data.length) {
+    document.getElementById('hist-list').innerHTML = '<p class="muted center" style="padding:16px 0">Sin registros en este período.</p>';
+    return;
+  }
+  document.getElementById('hist-list').innerHTML = data.slice(0,20).map(r => {
+    const fecha = new Date(r.fecha + 'T00:00:00').toLocaleDateString('es-CO', {weekday:'short',day:'numeric',month:'short'});
+    return `<div class="habit-row">
+      <div class="habit-check ${r.completado?'done':''}"></div>
+      <div class="habit-info"><div class="habit-name">${fecha}</div></div>
+      <span class="badge ${r.completado?'badge-green':'badge-red'}">${r.completado?'Completado':'Fallado'}</span>
+    </div>`;
+  }).join('') + (data.length > 20 ? '<p class="muted center" style="padding:12px">...y más registros</p>' : '');
+}
+
+iniciar();
+</script>
+</body>
+</html>

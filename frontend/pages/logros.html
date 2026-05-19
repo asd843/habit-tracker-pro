@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Logros — Habit Tracker PRO</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">Habit<span>PRO</span></div>
+    <nav>
+      <a href="/index.html"         class="nav-item">📊 Dashboard</a>
+      <a href="/pages/habits.html"  class="nav-item">📋 Mis Hábitos</a>
+      <a href="/pages/history.html" class="nav-item">🕓 Historial</a>
+      <div class="nav-section">Gamificación</div>
+      <a href="/pages/logros.html"  class="nav-item active">🏆 Logros</a>
+      <div class="nav-section">Cuenta</div>
+      <a href="/pages/perfil.html"  class="nav-item">👤 Mi Perfil</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="avatar-sm" id="sb-avatar">?</div>
+      <div>
+        <div class="sidebar-user" id="sb-name">...</div>
+        <div class="sidebar-role">USC · 2026</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 class="topbar-title">Logros</h1>
+        <p class="topbar-date" id="logros-count">Cargando...</p>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="grid2">
+        <!-- Desbloqueados -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Desbloqueados</span>
+            <span class="badge badge-amber" id="badge-count">0</span>
+          </div>
+          <div class="panel-body slim" id="logros-ok">
+            <p class="muted center" style="padding:20px 0">Aún no tienes logros.</p>
+          </div>
+        </div>
+
+        <!-- Por desbloquear -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Por desbloquear</span>
+            <span class="badge" style="background:var(--surface2);color:var(--muted)" id="badge-locked">—</span>
+          </div>
+          <div class="panel-body slim" id="logros-locked"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+requireAuth();
+const u = Auth.getUser();
+if (u) {
+  document.getElementById('sb-name').textContent   = u.nombre.split(' ')[0];
+  document.getElementById('sb-avatar').textContent = u.nombre.charAt(0).toUpperCase();
+}
+
+const TODOS_LOGROS = [
+  { tipo:'primer_habito', icon:'⭐', nombre:'Primer paso',       desc:'Crea tu primer hábito' },
+  { tipo:'racha_3',       icon:'🔥', nombre:'3 días seguidos',   desc:'Cumple un hábito 3 días consecutivos' },
+  { tipo:'racha_7',       icon:'⚡', nombre:'Una semana fuerte', desc:'7 días consecutivos cumplidos' },
+  { tipo:'racha_30',      icon:'💎', nombre:'Imparable',         desc:'30 días consecutivos — ¡increíble!' },
+  { tipo:'perfecto_sem',  icon:'🎯', nombre:'Semana perfecta',   desc:'100% cumplimiento en una semana completa' },
+  { tipo:'multi_habito',  icon:'🚀', nombre:'Multi-hábito',      desc:'Mantén 5 hábitos activos simultáneamente' },
+  { tipo:'mes_activo',    icon:'📅', nombre:'Mes activo',        desc:'Ingresa al sistema 30 días distintos' },
+  { tipo:'experto',       icon:'👑', nombre:'Experto',           desc:'Alcanza 90% de cumplimiento en un mes' },
+];
+
+async function cargar() {
+  try {
+    const obtenidos = await Users.getLogros();
+    const tiposOk   = new Set(obtenidos.map(l => l.tipo));
+
+    document.getElementById('badge-count').textContent  = obtenidos.length;
+    document.getElementById('badge-locked').textContent = (TODOS_LOGROS.length - obtenidos.length) + ' pendientes';
+    document.getElementById('logros-count').textContent = `${obtenidos.length} de ${TODOS_LOGROS.length} desbloqueados`;
+
+    // Desbloqueados
+    document.getElementById('logros-ok').innerHTML = obtenidos.length
+      ? obtenidos.map(l => {
+          const def = TODOS_LOGROS.find(x => x.tipo === l.tipo) || { icon:'🏆', nombre: l.tipo };
+          const fecha = new Date(l.fecha_obtenido).toLocaleDateString('es-CO');
+          return `<div class="logro-card">
+            <div class="logro-icon unlocked">${def.icon}</div>
+            <div>
+              <div class="logro-name">${def.nombre}</div>
+              <div class="logro-desc">${l.descripcion}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">🗓 ${fecha}</div>
+            </div>
+            <span class="badge badge-green" style="margin-left:auto;flex-shrink:0">✓</span>
+          </div>`;
+        }).join('')
+      : '<p class="muted center" style="padding:20px 0">Completa hábitos para ganar logros 💪</p>';
+
+    // Bloqueados
+    const bloqueados = TODOS_LOGROS.filter(l => !tiposOk.has(l.tipo));
+    document.getElementById('logros-locked').innerHTML = bloqueados.map(l => `
+      <div class="logro-card">
+        <div class="logro-icon locked">${l.icon}</div>
+        <div>
+          <div class="logro-name" style="color:var(--muted)">${l.nombre}</div>
+          <div class="logro-desc">${l.desc}</div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) {
+    document.getElementById('logros-ok').innerHTML = '<p class="muted center">Error al cargar logros.</p>';
+  }
+}
+
+cargar();
+</script>
+</body>
+</html>

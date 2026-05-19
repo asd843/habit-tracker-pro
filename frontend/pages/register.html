@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crear Cuenta — Habit Tracker PRO</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-card">
+      <div class="auth-logo">Habit<span>PRO</span></div>
+      <div class="auth-sub">Crea tu cuenta gratis</div>
+
+      <div id="error-msg" style="display:none;background:var(--red-bg);color:var(--red);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;border:1px solid rgba(239,68,68,0.3)"></div>
+
+      <div class="form-group">
+        <label class="form-label">Nombre completo</label>
+        <input class="form-input" type="text" id="nombre" placeholder="Ej: Alejandro García" autocomplete="name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Correo electrónico</label>
+        <input class="form-input" type="email" id="email" placeholder="tu@email.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contraseña (mín. 6 caracteres)</label>
+        <input class="form-input" type="password" id="password" placeholder="••••••••" autocomplete="new-password">
+      </div>
+      <button class="btn" style="width:100%;justify-content:center;margin-top:8px" id="btn-reg">Crear cuenta</button>
+      <div class="auth-footer">¿Ya tienes cuenta? <a href="/pages/login.html">Inicia sesión</a></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    redirectIfAuth();
+    const btn   = document.getElementById('btn-reg');
+    const errEl = document.getElementById('error-msg');
+
+    async function doRegister() {
+      const nombre   = document.getElementById('nombre').value.trim();
+      const email    = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!nombre || !email || !password) { showErr('Completa todos los campos'); return; }
+      if (password.length < 6) { showErr('La contraseña debe tener al menos 6 caracteres'); return; }
+      btn.textContent = 'Creando cuenta...'; btn.disabled = true;
+      try {
+        await Auth.register(nombre, email, password);
+        window.location.href = '/index.html';
+      } catch(e) {
+        showErr(e.message);
+        btn.textContent = 'Crear cuenta'; btn.disabled = false;
+      }
+    }
+
+    function showErr(msg) { errEl.textContent = msg; errEl.style.display = 'block'; }
+    btn.addEventListener('click', doRegister);
+    document.addEventListener('keydown', e => { if(e.key==='Enter') doRegister(); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Habit Tracker PRO — Dashboard</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="logo">Habit<span>PRO</span></div>
+      <nav>
+        <a href="/index.html"         class="nav-item active">📊 Dashboard</a>
+        <a href="/pages/habits.html"  class="nav-item">📋 Mis Hábitos</a>
+        <a href="/pages/history.html" class="nav-item">🕓 Historial</a>
+        <div class="nav-section">Gamificación</div>
+        <a href="/pages/logros.html"  class="nav-item">🏆 Logros</a>
+        <div class="nav-section">Cuenta</div>
+        <a href="/pages/perfil.html"  class="nav-item">👤 Mi Perfil</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="avatar-sm" id="sb-avatar">?</div>
+        <div>
+          <div class="sidebar-user" id="sb-name">Cargando...</div>
+          <div class="sidebar-role">USC · 2026</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 class="topbar-title">Dashboard</h1>
+          <p class="topbar-date" id="fecha-hoy"></p>
+        </div>
+        <button class="btn" onclick="window.location='/pages/habits.html#nuevo'">+ Nuevo Hábito</button>
+      </header>
+
+      <div class="content">
+        <!-- STATS -->
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card skeleton"></div>
+          <div class="stat-card skeleton"></div>
+          <div class="stat-card skeleton"></div>
+          <div class="stat-card skeleton"></div>
+        </div>
+
+        <div class="grid3">
+          <!-- HÁBITOS DE HOY -->
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Hábitos de hoy</span>
+              <span class="badge badge-green" id="hoy-badge">cargando...</span>
+            </div>
+            <div class="panel-body slim" id="habitos-hoy">
+              <p class="muted center">Cargando hábitos...</p>
+            </div>
+          </div>
+
+          <!-- PROGRESO SEMANAL -->
+          <div class="panel">
+            <div class="panel-header"><span class="panel-title">Esta semana</span></div>
+            <div class="panel-body center">
+              <canvas id="ring-chart" width="120" height="120"></canvas>
+              <div class="ring-label" id="ring-pct">—%</div>
+              <div class="muted" style="font-size:12px">cumplimiento</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GRÁFICA MENSUAL -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Progreso mensual</span>
+            <span class="muted" style="font-size:12px">% cumplimiento diario</span>
+          </div>
+          <div class="panel-body">
+            <canvas id="bar-chart" height="80"></canvas>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="notif" id="notif">
+    <span id="notif-icon">🏆</span>
+    <div>
+      <div class="notif-title" id="notif-title">Logro desbloqueado</div>
+      <div class="notif-sub"   id="notif-sub"></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    requireAuth();
+
+    // Fecha
+    document.getElementById('fecha-hoy').textContent =
+      new Date().toLocaleDateString('es-CO', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+    // Sidebar user
+    const u = Auth.getUser();
+    if (u) {
+      document.getElementById('sb-name').textContent = u.nombre.split(' ')[0];
+      document.getElementById('sb-avatar').textContent = u.nombre.charAt(0).toUpperCase();
+    }
+
+    // Notif helper
+    function showNotif(title, sub, icon='🏆') {
+      document.getElementById('notif-title').textContent = title;
+      document.getElementById('notif-sub').textContent   = sub;
+      document.getElementById('notif-icon').textContent  = icon;
+      const n = document.getElementById('notif');
+      n.classList.add('show');
+      setTimeout(() => n.classList.remove('show'), 3500);
+    }
+
+    // ── Cargar dashboard ──────────────────────────────────────
+    async function loadDashboard() {
+      try {
+        const d = await Dashboard.get();
+
+        // Stats
+        const pct  = d.cumplimiento.porcentaje || 0;
+        const comp = d.habitos_hoy.filter(h => h.completado_hoy).length;
+        const total = d.habitos_hoy.length;
+        document.getElementById('stats-grid').innerHTML = `
+          <div class="stat-card">
+            <div class="stat-label">Cumplimiento hoy
+              <span class="badge badge-green">${pct}%</span></div>
+            <div class="stat-val" style="color:var(--green)">${comp}/${total}</div>
+            <div class="stat-sub">hábitos completados</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Racha actual <span class="badge badge-amber">🔥</span></div>
+            <div class="stat-val" style="color:var(--amber)">${d.racha_global}</div>
+            <div class="stat-sub">días consecutivos</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Hábitos activos <span class="badge badge-blue">hoy</span></div>
+            <div class="stat-val">${total}</div>
+            <div class="stat-sub">en seguimiento</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Mes actual</div>
+            <div class="stat-val" style="color:var(--accent2)">${d.cumplimiento.porcentaje || 0}%</div>
+            <div class="stat-sub">promedio 30 días</div>
+          </div>
+        `;
+
+        // Hábitos de hoy
+        document.getElementById('hoy-badge').textContent = `${comp}/${total} completados`;
+        document.getElementById('habitos-hoy').innerHTML = d.habitos_hoy.map(h => `
+          <div class="habit-row">
+            <div class="habit-check ${h.completado_hoy?'done':''}" onclick="marcar(${h.id}, this)"></div>
+            <div class="habit-info">
+              <div class="habit-name">${h.nombre}</div>
+              <div class="habit-meta">${h.categoria} · ${h.frecuencia}</div>
+            </div>
+          </div>
+        `).join('');
+
+        // Ring chart (progreso semanal simulado con datos del mes)
+        const semana = d.progreso_diario.slice(-7);
+        const avgSem = semana.length ? Math.round(semana.reduce((a,r)=>a+Number(r.pct),0)/semana.length) : 0;
+        document.getElementById('ring-pct').textContent = avgSem + '%';
+        const ctx1 = document.getElementById('ring-chart').getContext('2d');
+        new Chart(ctx1, {
+          type: 'doughnut',
+          data: { datasets: [{ data: [avgSem, 100-avgSem], backgroundColor: ['#a78bfa','rgba(255,255,255,0.07)'], borderWidth: 0 }] },
+          options: { cutout:'78%', plugins:{ legend:{display:false}, tooltip:{enabled:false} } }
+        });
+
+        // Barchart mensual
+        const labels = d.progreso_diario.map(r => r.fecha.slice(5));
+        const valores = d.progreso_diario.map(r => Number(r.pct));
+        const ctx2 = document.getElementById('bar-chart').getContext('2d');
+        new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ data: valores, backgroundColor: '#6c63ff', borderRadius: 4, borderSkipped: false }]
+          },
+          options: {
+            plugins: { legend:{ display:false } },
+            scales: {
+              y: { min:0, max:100, ticks:{ color:'#7a80a0', stepSize:25, callback:v=>v+'%' }, grid:{ color:'rgba(255,255,255,0.05)' } },
+              x: { ticks:{ color:'#7a80a0', maxRotation:0 }, grid:{ display:false } }
+            }
+          }
+        });
+
+      } catch(err) {
+        console.error(err);
+        document.getElementById('habitos-hoy').innerHTML = '<p class="muted center">Error al cargar datos. ¿Está el servidor corriendo?</p>';
+      }
+    }
+
+    async function marcar(id, el) {
+      try {
+        await Records.marcar(id);
+        el.classList.add('done');
+        showNotif('¡Hábito completado!', '¡Sigue así!', '✅');
+        // Revisar logros
+        const logros = await Users.getLogros();
+        const reciente = logros[0];
+        if (reciente && Date.now() - new Date(reciente.fecha_obtenido) < 5000) {
+          setTimeout(() => showNotif('¡Logro desbloqueado!', reciente.descripcion, '🏆'), 1000);
+        }
+      } catch(e) { alert(e.message); }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

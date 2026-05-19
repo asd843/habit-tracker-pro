@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciar Sesión — Habit Tracker PRO</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-card">
+      <div class="auth-logo">Habit<span>PRO</span></div>
+      <div class="auth-sub">Inicia sesión en tu cuenta</div>
+
+      <div id="error-msg" style="display:none;background:var(--red-bg);color:var(--red);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;border:1px solid rgba(239,68,68,0.3)"></div>
+
+      <div class="form-group">
+        <label class="form-label">Correo electrónico</label>
+        <input class="form-input" type="email" id="email" placeholder="tu@email.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contraseña</label>
+        <input class="form-input" type="password" id="password" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button class="btn" style="width:100%;justify-content:center;margin-top:8px" id="btn-login">Iniciar sesión</button>
+
+      <div class="auth-footer">¿No tienes cuenta? <a href="/pages/register.html">Regístrate aquí</a></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    redirectIfAuth();
+    const btn = document.getElementById('btn-login');
+    const errEl = document.getElementById('error-msg');
+
+    async function doLogin() {
+      const email    = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!email || !password) { showErr('Completa todos los campos'); return; }
+      btn.textContent = 'Iniciando...'; btn.disabled = true;
+      try {
+        await Auth.login(email, password);
+        window.location.href = '/index.html';
+      } catch(e) {
+        showErr(e.message);
+        btn.textContent = 'Iniciar sesión'; btn.disabled = false;
+      }
+    }
+
+    function showErr(msg) { errEl.textContent = msg; errEl.style.display = 'block'; }
+    btn.addEventListener('click', doLogin);
+    document.addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  </script>
+</body>
+</html>
